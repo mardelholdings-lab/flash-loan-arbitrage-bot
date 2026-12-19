@@ -30,6 +30,16 @@ repay 1,005 (0.50% fee) → **95 profit**.
 - `MockDEX.sol` — fixed-price exchange; two instances create the spread (test/demo)
 - `MockERC20.sol` — mintable test token (test/demo)
 
+## Demo front-end (`frontend/`)
+A monitoring + control dashboard for the searcher: MetaMask connect, live
+MockDEX prices with the implied spread and the lender's fee, an opportunity
+preview that runs the exact math of `bot/searcher.js` (buy cheap, sell dear,
+minus flash fee and the searcher's gas buffer / profit threshold) and calls
+WOULD EXECUTE or WOULD SKIP with the expected profit, and an execute button
+that fires `executeArbitrage(tokenB, amount, dexCheap, dexExpensive)` on a
+local / testnet deployment. Static HTML + ethers v6 — open
+`frontend/index.html`, deploy the contracts, paste the addresses.
+
 ## Tests
 `npm install && npm test` — **8/8 checks pass** (see TEST-REPORT.md):
 profit math exact to the token, lender repaid + fee, unprofitable trade

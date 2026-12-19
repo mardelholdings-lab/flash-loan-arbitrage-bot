@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FlashLoan Arbitrage — Searcher Dashboard</title>
+<style>
+  body { font-family: system-ui, sans-serif; background:#0b0e14; color:#e6e6e6; margin:0; padding:24px; }
+  .card { max-width:620px; margin:0 auto 18px; background:#141926; border:1px solid #232a3d; border-radius:14px; padding:24px; }
+  h1 { font-size:20px; margin:0 0 4px; } h2 { font-size:16px; margin:0 0 10px; }
+  p.sub { color:#9aa4b2; margin:0 0 18px; font-size:14px; }
+  p.explain { color:#9aa4b2; font-size:14px; line-height:1.55; }
+  label { display:block; font-size:13px; color:#9aa4b2; margin:14px 0 6px; }
+  input { width:100%; box-sizing:border-box; padding:10px; border-radius:8px; border:1px solid #2b3448; background:#0b0e14; color:#e6e6e6; }
+  button { margin-top:12px; width:100%; padding:11px; border:0; border-radius:8px; background:#f97316; color:#111; font-weight:700; cursor:pointer; }
+  button.secondary { background:#232a3d; color:#e6e6e6; }
+  .stat { display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #1d2436; font-size:14px; }
+  .verdict { margin-top:14px; padding:12px; border-radius:8px; font-weight:700; text-align:center; font-size:15px; }
+  .go { background:#14532d; color:#bbf7d0; } .skip { background:#3f1d1d; color:#fecaca; }
+  #status { max-width:620px; margin:0 auto; font-size:13px; color:#9aa4b2; white-space:pre-wrap; word-break:break-word; }
+  code { color:#fbbf24; }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>FlashLoan Arbitrage — Searcher Dashboard</h1>
+  <p class="sub">Monitor two mock DEX prices, preview whether the searcher would fire, and execute the arbitrage on a local / testnet deployment. Local mock markets demo — not mainnet, no real lender or DEX.</p>
+  <button id="connect">Connect MetaMask</button>
+  <div id="account" style="font-size:13px;color:#9aa4b2;margin-top:8px;">Not connected</div>
+</div>
+
+<div class="card">
+  <h2>Contracts</h2>
+  <label>FlashLoanArbitrage address</label>
+  <input id="arbAddr" placeholder="0x...">
+  <label>MockDEX A address</label>
+  <input id="dexAAddr" placeholder="0x...">
+  <label>MockDEX B address</label>
+  <input id="dexBAddr" placeholder="0x...">
+  <label>MockFlashLender address (fee source; arb contract's lender is read automatically)</label>
+  <input id="lenderAddr" placeholder="0x...">
+  <button class="secondary" id="refresh">Read prices &amp; fee</button>
+  <div class="stat"><span>DEX A price (tokenB per tokenA)</span><b id="priceA">—</b></div>
+  <div class="stat"><span>DEX B price (tokenB per tokenA)</span><b id="priceB">—</b></div>
+  <div class="stat"><span>Spread (dear − cheap)</span><b id="spread">—</b></div>
+  <div class="stat"><span>Flash loan fee</span><b id="feeBps">—</b></div>
+  <div class="stat"><span>Contract min profit</span><b id="minProfit">—</b></div>
+  <div class="stat"><span>Money token (tokenB)</span><b id="tokenB" style="font-size:11px;">—</b></div>
+</div>
+
+<div class="card">
+  <h2>Opportunity preview — the searcher's math</h2>
+  <label>Trade size (tokenB to borrow)</label>
+  <input id="tradeSize" type="number" min="0" step="any" placeholder="e.g. 1000">
+  <button class="secondary" id="evaluate">Evaluate opportunity</button>
+  <div class="stat"><span>Buy on cheap DEX → tokenA received</span><b id="amountA">—</b></div>
+  <div class="stat"><span>Sell on dear DEX → tokenB proceeds</span><b id="proceeds">—</b></div>
+  <div class="stat"><span>Flash fee on this size</span><b id="feeAmt">—</b></div>
+  <div class="stat"><span>Searcher gas/slippage buffer</span><b id="gasBuf">15</b></div>
+  <div class="stat"><span>Expected profit (after fee + buffer)</span><b id="expProfit">—</b></div>
+  <div id="verdict" class="verdict skip">NO DATA — read prices first</div>
+</div>
+
+<div class="card">
+  <h2>Execute</h2>
+  <p class="explain">Calls <code>executeArbitrage(tokenB, amount, dexCheap, dexExpensive)</code> on the arbitrage contract with the trade size above. Cheap/dear are assigned automatically from the live prices. Owner-only on the contract — your connected wallet must be its owner. If the spread can't cover loan + fee + min profit, the contract reverts and the loan is never owed.</p>
+  <button id="execute">Execute arbitrage</button>
+</div>
+
+<div class="card">
+  <h2>How the bot works</h2>
+  <p class="explain">The off-chain searcher (<code>bot/searcher.js</code>) watches the same pair on two exchanges. For each price tick it runs exactly the math in the preview panel above: tokenA bought = loan ÷ cheap price; proceeds = tokenA × dear price; then it subtracts the flash-loan fee and a gas/slippage buffer. Only when the expected profit clears its threshold does it fire <code>executeArbitrage()</code>.</p>
+  <p class="explain">On-chain, FlashLoanArbitrage borrows the money token from MockFlashLender, buys tokenA on the cheap MockDEX, sells it all on the expensive MockDEX, repays loan + fee, and keeps the spread — all in one transaction. Because a flash loan must be repaid in the same transaction, a trade that can't profit reverts entirely: the bot risks gas, never principal. This dashboard is that same loop with a human at the trigger, against local mock markets.</p>
+</div>
+
+<div id="status">Demo only: deploy the contracts locally or on a testnet (see the repo README / tests), paste the addresses, connect, and read prices. No real funds, no mainnet.</div>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@6.13.0/dist/ethers.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
